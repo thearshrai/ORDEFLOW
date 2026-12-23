@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order Flow EUR/USD GBP/USD</title>
+<meta name="claude:search" content="A free live order-flow chart for EUR/USD and GBP/USD in the style of DeepCharts: footprint candles, liquidity heat map, DOM ladder, volume profile, cumulative delta and big-trade bubbles, built on free public Kraken, Bitstamp and Hyperliquid feeds.">
+<style>
+:root{color-scheme:dark;--bg:#07090f;--panel:#0f131d;--panel2:#141927;--ink:#e6e9f2;--mut:#7d869c;--buy:#26d07c;--sell:#ff4d5e;--acc:#f5c542;--line:#1f2637;--blue:#4aa3ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+header .brand{font-weight:700;font-size:14px;letter-spacing:.3px;margin-right:6px}
+header .brand span{color:var(--acc)}
+.grp{display:flex;gap:2px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:2px}
+button,select,input{font:12px system-ui,sans-serif;color:var(--ink);background:transparent;border:0;border-radius:5px;padding:5px 8px;min-height:28px;cursor:pointer}
+select,input[type=number]{background:var(--panel2);border:1px solid var(--line)}
+input[type=number]{width:6.5em;cursor:text}
+input[type=range]{width:70px;padding:0}
+button:hover{background:#1c2335}
+button.on{background:#25304a;color:#fff;box-shadow:inset 0 -2px 0 var(--acc)}
+button.pair.on{box-shadow:inset 0 -2px 0 var(--blue)}
+label.vn{display:flex;align-items:center;gap:4px;padding:3px 6px;border-radius:5px;cursor:pointer;font-size:12px}
+label.vn input{margin:0;accent-color:var(--acc);min-height:0}
+.dot{width:8px;height:8px;border-radius:50%;background:#444;display:inline-block}
+.dot.ok{background:var(--buy);box-shadow:0 0 6px var(--buy)}.dot.wait{background:var(--acc)}.dot.bad{background:var(--sell)}
+.lbl{color:var(--mut);font-size:11px;padding:0 4px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#main{flex:1;display:flex;position:relative;min-height:0;overflow:hidden}
+#wrap{position:relative;flex:1}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#tape{width:240px;background:var(--panel);border-left:1px solid var(--line);display:none;flex-direction:column;font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#tape.show{display:flex}
+#tape h4{margin:0;padding:6px 8px;font:600 12px system-ui;border-bottom:1px solid var(--line);color:var(--mut)}
+#tapeList{flex:1;overflow:hidden;min-height:0}
+#tapeList div{display:grid;grid-template-columns:58px 26px 1fr 58px;gap:4px;padding:1px 8px;white-space:nowrap}
+#tapeList .b{color:var(--buy)}#tapeList .s{color:var(--sell)}#tapeList .big{background:#ffffff10;font-weight:700}
+#deep{width:340px;overflow:hidden;background:var(--panel);border-left:1px solid var(--line);display:none;flex-direction:column;font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#deep.show{display:flex}
+#deep h4{margin:0;padding:6px 8px;font:600 12px system-ui;border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center}
+#deep h4 select{font-size:11px;padding:2px 4px;min-height:22px}
+#deepStats{padding:6px 8px;border-bottom:1px solid var(--line);font:11px system-ui;color:var(--mut)}
+#deepStats table{width:100%;border-collapse:collapse;font:11px ui-monospace,Menlo,Consolas,monospace;color:var(--ink)}
+#deepStats td,#deepStats th{padding:1px 3px;text-align:right;white-space:nowrap}#deepStats th{color:var(--mut);font-weight:400}
+#deepStats td:first-child,#deepStats th:first-child{text-align:left}
+#deepList{flex:1;overflow-y:auto;min-height:0}
+#deepList div{display:grid;grid-template-columns:78px 14px 46px 66px 40px 40px;gap:3px;padding:1px 8px;white-space:nowrap}
+#deepList .b{color:var(--buy)}#deepList .s{color:var(--sell)}
+.k-push{color:#fff}.k-absorbed{color:#f5c542}.k-trapped{color:#ff6bff}.k-pending{color:var(--mut)}
+#tip{position:absolute;pointer-events:none;background:#000000d8;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:11px ui-monospace,Menlo,Consolas,monospace;display:none;white-space:pre;z-index:5}
+#status{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:4px 10px;background:var(--panel);border-top:1px solid var(--line);font-size:11px;color:var(--mut)}
+#status b{color:var(--ink);font-weight:600}
+#demo{display:none;position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#ff4d5ee0;color:#fff;font-weight:700;padding:4px 12px;border-radius:6px;z-index:4}
+#help{display:none;position:absolute;right:12px;top:12px;max-width:470px;background:#0b0f19f2;border:1px solid var(--line);border-radius:10px;padding:12px 14px;z-index:6;font-size:12px;line-height:1.5}
+#help.show{display:block}
+#help h3{margin:0 0 6px;font-size:14px}
+@media(max-width:900px){#deep,#tape{position:absolute;right:0;top:0;bottom:0;z-index:7;width:min(340px,92vw);box-shadow:-8px 0 20px #0008}header{gap:4px;padding:4px}button,select{padding:4px 6px}.brand{display:none}}
+@media(max-width:700px){header{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.grp{flex-shrink:0}#status{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;font-size:10px;gap:10px;padding:3px 6px}#status span{flex-shrink:0}}#help ul{margin:4px 0 8px;padding-left:18px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Order<span>Flow</span></div>
+  <div class="grp" id="pairs"><button class="pair on" data-p="EUR/USD">EUR/USD</button><button class="pair" data-p="GBP/USD">GBP/USD</button></div>
+  <div class="grp">
+    <select id="tf" aria-label="Candle size" title="Candle size">
+      <option value="15">15s</option><option value="30">30s</option><option value="60" selected>1m</option><option value="180">3m</option><option value="300">5m</option><option value="900">15m</option><option value="1800">30m</option><option value="3600">1h</option>
+    </select>
+    <select id="row" aria-label="Price step per row" title="Price step per footprint row">
+      <option value="auto">Row auto</option><option value="0.1">0.1 pip</option><option value="0.2">0.2 pip</option><option value="0.5">0.5 pip</option><option value="1">1 pip</option><option value="2">2 pips</option><option value="5">5 pips</option>
+    </select>
+    <select id="fpm" aria-label="Footprint cells" title="What the footprint cells show">
+      <option value="bidask">Bid x Ask</option><option value="delta">Delta</option><option value="volume">Volume</option><option value="profile">Profile bars</option><option value="candle">Candles</option>
+    </select>
+  </div>
+  <div class="grp" id="venues" title="Which free venues feed the chart. Combined = trades from every ticked venue in one footprint.">
+    <label class="vn"><input type="checkbox" data-v="kraken" checked><span class="dot" id="d_kraken"></span>Kraken</label>
+    <label class="vn"><input type="checkbox" data-v="bitstamp" checked><span class="dot" id="d_bitstamp"></span>Bitstamp</label>
+    <label class="vn" title="Binance EUR/USDT (tether, not dollars), read from Binance's public market-data host. Euro only."><input type="checkbox" data-v="binance"><span class="dot" id="d_binance"></span>Binance</label>
+    <label class="vn" title="Hyperliquid xyz:EUR / xyz:GBP perpetuals: good book, very few trades"><input type="checkbox" data-v="hl"><span class="dot" id="d_hl"></span>Hyperliquid</label>
+  </div>
+  <div class="grp">
+    <button id="b_heat" class="on" title="Liquidity heat map: resting orders over time">Heat</button>
+    <button id="b_dom" class="on" title="DOM ladder on the right">DOM</button>
+    <button id="b_vp" class="on" title="Volume profile of the visible range">Profile</button>
+    <button id="b_cvd" class="on" title="Cumulative delta pane">CVD</button>
+    <button id="b_bub" class="on" title="Big trade bubbles">Bubbles</button>
+    <button id="b_vwap" class="on" title="Session VWAP (from 00:00 UTC)">VWAP</button>
+    <button id="b_deep" title="Deep Trades: what happened after each big order">Deep Trades</button>
+    <button id="b_tape" title="Time and sales">Tape</button>
+    <button id="b_follow" class="on" title="Keep the newest candle in view">Follow</button>
+  </div>
+  <div class="grp" title="Big trade = one taker order at least this size (base currency). 0 = auto (top 1%).">
+    <span class="lbl">Big</span><input id="bigMin" type="number" min="0" step="1000" value="0" aria-label="Big trade minimum size">
+    <span class="lbl">Heat</span><input id="heatGain" type="range" min="0.2" max="3" step="0.1" value="1" aria-label="Heat map brightness">
+  </div>
+  <button id="b_help" title="What everything means">?</button>
+</header>
+<div id="main">
+  <div id="wrap"><canvas id="cv"></canvas><div id="tip"></div><div id="demo">DEMO DATA (no live feed reached)</div>
+    <div id="help">
+      <h3>How to read it</h3>
+      <ul>
+        <li><b>Footprint:</b> each candle split by price. Left number = sold into the bid, right = bought from the ask. Bright green/red = diagonal imbalance (3x). Gold box = most traded price (POC). Bottom of each candle: delta and volume.</li>
+        <li><b>Heat map:</b> resting limit orders over time. Brighter = more size waiting. Lines that vanish when price comes = pulled; lines eaten by trades = filled.</li>
+        <li><b>Deep Trades:</b> each big order (same-side fills on any venue within 0.3 s joined) is judged after the set time. White arrow = <b>pushed</b> (price ran its way). Gold ring A = <b>absorbed</b> (price didn't move: the other side soaked it up). Pink ring T = <b>trapped</b> (price went against it, a reversal sign). The panel shows how each type did 1 and 5 minutes later. Small samples, for learning.</li>
+        <li><b>Bubbles:</b> big taker orders (trades in the same burst are joined into one order). Green = buyer, red = seller.</li>
+        <li><b>DOM:</b> live bids and asks on the price rows, traded buy/sell per price since load, delta per price.</li>
+        <li><b>Profile:</b> volume at each price for what is on screen. Gold = POC, lines = 70% value area.</li>
+        <li><b>CVD:</b> running total of buys minus sells.</li>
+      </ul>
+      <b>Data:</b> free public feeds, no account. Kraken and Bitstamp = spot EUR/USD and GBP/USD on crypto exchanges (real money, small). Binance = EUR/USDT (tether), euro only. Hyperliquid = xyz:EUR / xyz:GBP perpetual futures (deep book, very few trades). Venues that trade a few pips away (tether, perp premium) are shifted onto Kraken's price; the status bar shows the shift. This is a small slice of the FX market, not CME 6E/6B like DeepCharts. For learning only.<br><br>
+      <b>Mouse:</b> drag to move, wheel = zoom time, Shift+wheel or drag the price scale = zoom price, double-click = back to live.
+    </div>
+  </div>
+  <div id="deep"><h4>Deep Trades
+      <select id="deepWin" title="How long after the order to judge it"><option value="15">15 s</option><option value="30">30 s</option><option value="60">60 s</option><option value="120">2 min</option></select>
+      <select id="deepMove" title="How far price must move to count as pushed or trapped"><option value="0.5">0.5 pip</option><option value="1">1 pip</option><option value="1.5">1.5 pips</option><option value="2">2 pips</option><option value="3">3 pips</option></select></h4>
+    <div id="deepStats"></div><div id="deepList"></div></div>
+  <div id="tape"><h4>Time and sales</h4><div id="tapeList"></div></div>
+</div>
+<div id="status"><span id="st_main">Starting...</span><span id="st_kraken"></span><span id="st_bitstamp"></span><span id="st_binance"></span><span id="st_hl"></span><span id="st_clock"></span></div>
+
+<script>
+'use strict';
+// ====================================================================================
+// Settings, pairs and venues
+// ====================================================================================
+const PAIRS = {
+  'EUR/USD': {kraken: 'EUR/USD', bitstamp: 'eurusd', binance: 'eurusdt', hl: 'xyz:EUR', dp: 5, def: {kraken: true, bitstamp: true, binance: true, hl: false}},
+  'GBP/USD': {kraken: 'GBP/USD', bitstamp: 'gbpusd', binance: null, hl: 'xyz:GBP', dp: 5, def: {kraken: true, bitstamp: false, binance: false, hl: false}},
+};
+const PIP = 0.0001, BIN = 0.00002;          // heat map storage bin = 0.2 pip
+const VEN = {
+  kraken:   {name: 'Kraken',      short: 'KR', kind: 'spot'},
+  bitstamp: {name: 'Bitstamp',    short: 'BS', kind: 'spot'},
+  binance:  {name: 'Binance',     short: 'BN', kind: 'spot vs USDT'},
+  hl:       {name: 'Hyperliquid', short: 'HL', kind: 'perp'},
+};
+const VORDER = ['kraken', 'bitstamp', 'binance', 'hl'];
+const Q = new URLSearchParams(location.search);
+const saved = (() => { try { return JSON.parse(localStorage.getItem('orderflow.v1') || '{}'); } catch (e) { return {}; } })();
+const S = Object.assign({pair: 'EUR/USD', tf: 60, row: 'auto', fpm: 'bidask', venuesBy: {},
+  heat: true, dom: true, vp: true, cvd: true, bub: true, vwap: true, tape: false, deep: true, deepWin: 30, deepMove: 1, bigMin: 0, heatGain: 1, align: true}, saved);
+if (!saved.deep && window.innerWidth < 900) S.deep = false;
+if (!('dom' in saved) && window.innerWidth < 700) S.dom = false;   // phones: chart first, DOM one tap away
+if (Q.get('pair')) S.pair = Q.get('pair').toUpperCase().replace('-', '/');
+if (!PAIRS[S.pair]) S.pair = 'EUR/USD';
+if (Q.get('tf')) S.tf = +Q.get('tf');
+S.venuesBy = S.venuesBy || {};
+for (const p in PAIRS) S.venuesBy[p] = Object.assign({}, PAIRS[p].def, S.venuesBy[p] || {});
+if (Q.get('venues')) { const want = Q.get('venues').split(','); S.venuesBy[S.pair] = Object.fromEntries(Object.keys(VEN).map(v => [v, want.includes(v)])); }
+Object.defineProperty(S, 'venues', {get() { const m = S.venuesBy[S.pair]; for (const v in m) if (!PAIRS[S.pair][v]) m[v] = false; return m; }, enumerable: false});
+const DEMO_FORCED = Q.has('demo');
+function save() { try { localStorage.setItem('orderflow.v1', JSON.stringify(S)); } catch (e) {} }
+
+// ====================================================================================
+// Data store (no drawing here)
+// ====================================================================================
+const D = {
+  trades: [],        // {t ms, p aligned price, q base size, s +1 buy / -1 sell, v venue}
+  orders: [],        // taker orders: trades of one venue, same side, within 80 ms joined
+  books: {},         // venue -> {b: Map price->qty, a: Map, mid, ts}
+  off: {kraken: 0, bitstamp: 0, binance: 0, hl: 0}, offKnown: {}, pending: [],  // price shift that lines each venue up with the reference venue
+  heat: [],          // {t, base (bin index), arr Float32Array}
+  ids: {},           // venue -> Set of trade ids (dedupe live vs history)
+  stat: {},          // venue -> {state, trades, lastT, lags[], err, levels}
+  candles: new Map(), corder: [], row: 0.00001, last: null, cvd: 0,
+  domTraded: new Map(), // row key -> {b, s} since load
+  vwap: {pv: 0, v: 0, day: -1}, vwapPts: [],
+  sizes: [], bigQ: Infinity,
+  deep: [], deepPtr: 0, burst: null,
+  demo: false,
+};
+for (const v of VORDER) { D.books[v] = {b: new Map(), a: new Map(), mid: 0, ts: 0}; D.ids[v] = new Set(); D.stat[v] = {state: 'off', trades: 0, lastT: 0, lags: [], err: '', levels: 0, msgs: 0}; }
+
+function rk(p) { return Math.round(p / D.row); }
+function rowAuto(tf) { // pips per row by candle size
+  const t = tf <= 30 ? 0.1 : tf <= 60 ? 0.2 : tf <= 300 ? 0.5 : tf <= 900 ? 1 : 2; return t * PIP;
+}
+function setRow() { D.row = S.row === 'auto' ? rowAuto(S.tf) : (+S.row) * PIP; }
+setRow();
+
+function candleFor(t) {
+  const k = Math.floor(t / 1000 / S.tf) * S.tf * 1000;
+  let c = D.candles.get(k);
+  if (!c) {
+    c = {t: k, o: 0, h: -Infinity, l: Infinity, c: 0, buy: 0, sell: 0, n: 0, rows: new Map(), cvdO: D.cvd, cvdH: D.cvd, cvdL: D.cvd, cvdC: D.cvd};
+    D.candles.set(k, c);
+    if (!D.corder.length || k > D.corder[D.corder.length - 1]) D.corder.push(k); else { D.corder.push(k); D.corder.sort((a, b) => a - b); }
+    while (D.corder.length > 3000) D.candles.delete(D.corder.shift());
+  }
+  return c;
+}
+function applyTrade(tr) {      // add one trade to candles, profile, CVD, VWAP
+  const c = candleFor(tr.t);
+  if (!c.n) c.o = tr.p;
+  c.h = Math.max(c.h, tr.p); c.l = Math.min(c.l, tr.p); c.c = tr.p; c.n++;
+  const r = rk(tr.p); let cell = c.rows.get(r); if (!cell) { cell = {b: 0, s: 0}; c.rows.set(r, cell); }
+  let dt = D.domTraded.get(r); if (!dt) { dt = {b: 0, s: 0}; D.domTraded.set(r, dt); }
+  if (tr.s > 0) { cell.b += tr.q; c.buy += tr.q; dt.b += tr.q; D.cvd += tr.q; } else { cell.s += tr.q; c.sell += tr.q; dt.s += tr.q; D.cvd -= tr.q; }
+  c.cvdC = D.cvd; c.cvdH = Math.max(c.cvdH, D.cvd); c.cvdL = Math.min(c.cvdL, D.cvd);
+  const day = Math.floor(tr.t / 864e5);
+  if (day !== D.vwap.day) { D.vwap = {pv: 0, v: 0, day}; }
+  D.vwap.pv += tr.p * tr.q; D.vwap.v += tr.q;
+  const vk = Math.floor(tr.t / 15000) * 15000, vp = D.vwap.pv / D.vwap.v;
+  const lastV = D.vwapPts[D.vwapPts.length - 1];
+  if (lastV && lastV.t === vk && lastV.day === day) lastV.p = vp; else { D.vwapPts.push({t: vk, p: vp, day}); if (D.vwapPts.length > 20000) D.vwapPts.shift(); }
+  D.last = tr.p;
+}
+function applyOrder(tr) {      // join a venue's trades in one burst into one taker order (for bubbles and tape)
+  const o = D.orders[D.orders.length - 1];
+  if (o && o.v === tr.v && o.s === tr.s && tr.t - o.t1 <= 80 && tr.t >= o.t1) {
+    o.q += tr.q; o.pq += tr.p * tr.q; o.p = o.pq / o.q; o.t1 = tr.t; o.n++; o.last = tr.p; return o;
+  }
+  const n = {t: tr.t, t1: tr.t, p: tr.p, pq: tr.p * tr.q, q: tr.q, s: tr.s, v: tr.v, n: 1, last: tr.p};
+  D.orders.push(n); if (D.orders.length > 60000) { D.orders.splice(0, 10000); D.deepPtr = Math.max(0, D.deepPtr - 10000); }
+  if (o) { D.sizes.push(o.q); if (D.sizes.length > 3000) D.sizes.splice(0, 500); }
+  if (D.sizes.length >= 30 && D.orders.length % 25 === 0) { const s = [...D.sizes].sort((a, b) => a - b); D.bigQ = s[Math.floor(s.length * 0.99)]; }
+  return n;
+}
+function bigMin() { return S.bigMin > 0 ? S.bigMin : D.bigQ; }
+function rebuild() {           // recompute everything from raw trades (after candle size, row or venue change)
+  deepReset(); setRow(); D.candles.clear(); D.corder = []; D.cvd = 0; D.domTraded = new Map(); D.vwap = {pv: 0, v: 0, day: -1}; D.vwapPts = []; D.orders = []; D.sizes = []; D.bigQ = Infinity;
+  for (const tr of D.trades) if (S.venues[tr.v]) { applyTrade(tr); applyOrder(tr); }
+  dirty = true;
+}
+function addTrade(v, t, rawP, q, side, id, live) {
+  if (!(q > 0) || !(rawP > 0) || !isFinite(t)) return;
+  if (id != null) { const ids = D.ids[v]; const key = String(id); if (ids.has(key)) return; ids.add(key); if (ids.size > 50000) { const it = ids.values(); for (let i = 0; i < 10000; i++) ids.delete(it.next().value); } }
+  const st = D.stat[v];
+  if (live && Date.now() - t > 20000) live = false;   // snapshot of past trades sent on subscribe
+  if (live) { st.trades++; st.lastT = Date.now(); st.lags.push(Date.now() - t); if (st.lags.length > 300) st.lags.shift(); }
+  if (S.align && !D.offKnown[v]) { D.pending.push([v, t, rawP, q, side, live]); if (D.pending.length > 200000) D.pending.splice(0, 50000); return; }  // wait until this venue's price shift is known
+  const tr = {t, p: rawP + (S.align ? D.off[v] : 0), raw: rawP, q, s: side, v};
+  const n = D.trades.length;
+  if (!n || t >= D.trades[n - 1].t) {
+    D.trades.push(tr);
+    if (S.venues[v]) { applyTrade(tr); const o = applyOrder(tr); if (live) tapeAdd(o); }
+  } else { // late trade (history): insert in time order; caller rebuilds afterwards
+    D.trades.splice(lowerBound(D.trades, t), 0, tr); needRebuild = true;
+  }
+  if (D.trades.length > 400000) { D.trades.splice(0, 50000); needRebuild = true; }
+  dirty = true;
+}
+let needRebuild = false;
+function insertTrade(tr) { const n = D.trades.length; if (!n || tr.t >= D.trades[n - 1].t) D.trades.push(tr); else { let i = lowerBound(D.trades, tr.t); D.trades.splice(i, 0, tr); } }
+
+// books
+function bookSet(v, side, levels, snap, depth) {
+  const m = D.books[v][side]; if (snap) m.clear();
+  for (const [p, q] of levels) { if (!(q > 0)) m.delete(p); else m.set(p, q); }
+  if (depth && m.size > depth) { const ks = [...m.keys()].sort((a, b) => side === 'b' ? b - a : a - b); for (const k of ks.slice(depth)) m.delete(k); }
+}
+function bestOf(v) {
+  const bk = D.books[v]; let bb = -Infinity, ba = Infinity;
+  for (const p of bk.b.keys()) if (p > bb) bb = p;
+  for (const p of bk.a.keys()) if (p < ba) ba = p;
+  return [bb, ba];
+}
+function bookTouched(v) {
+  const bk = D.books[v]; const [bb, ba] = bestOf(v);
+  if (isFinite(bb) && isFinite(ba) && ba > bb) { bk.mid = (bb + ba) / 2; bk.bb = bb; bk.ba = ba; }
+  else if (isFinite(bb) && isFinite(ba)) { // crossed: drop stale levels through the touch
+    for (const p of [...bk.b.keys()]) if (p >= ba) bk.b.delete(p);
+    const [b2, a2] = bestOf(v); if (b2 < a2) { bk.mid = (b2 + a2) / 2; bk.bb = b2; bk.ba = a2; }
+  }
+  bk.ts = Date.now(); D.stat[v].levels = bk.b.size + bk.a.size; dirty = true;
+}
+let startedAt = Date.now();
+// reference venue = first ticked venue in the list (Kraken first) that has a live book; others are shifted onto its price.
+// In the first 15 s we wait for a higher venue's book instead of skipping it, so the reference doesn't jump.
+function refVenue() {
+  for (const v of VORDER) {
+    if (!S.venues[v] || !PAIRS[S.pair][v]) continue;
+    const bk = D.books[v]; if (bk.mid && Date.now() - bk.ts < 60000) return v;
+    if (Date.now() - startedAt < 15000 && D.stat[v].state !== 'error') return null;
+  }
+  return null;
+}
+function updateOffsets() {  // line every venue's prices up with the reference venue (perp premium, venue spreads)
+  const ref = refVenue(); if (!ref) return;
+  let fresh = false;
+  if (ref !== D.ref) { D.ref = ref; D.offKnown = {}; }   // new reference: every shift is measured again
+  for (const v of VORDER) {
+    if (v === ref) { D.off[v] = 0; if (!D.offKnown[v]) { D.offKnown[v] = true; fresh = true; } continue; }
+    const m = D.books[v].mid; if (!m || Date.now() - D.books[v].ts > 60000) continue;
+    const target = (D.books[ref].mid + D.off[ref]) - m;
+    if (!D.offKnown[v]) { D.off[v] = target; D.offKnown[v] = true; fresh = true; } else D.off[v] = D.off[v] * 0.95 + target * 0.05;
+  }
+  if (fresh && D.pending.length) {   // trades that came in before the shift was known: add them now
+    const wait = D.pending; D.pending = [];
+    for (const [v, t, p, q, sd, live] of wait) { if (D.offKnown[v]) insertTrade({t, p: p + D.off[v], raw: p, q, s: sd, v}); else D.pending.push([v, t, p, q, sd, live]); }
+  }
+  if (fresh) { for (const tr of D.trades) tr.p = tr.raw + (S.align ? D.off[tr.v] : 0); rebuild(); }
+}
+// heat map: once a second, merged resting size of the ticked venues per 0.2-pip bin, within 60 pips of price
+function heatSample() {
+  const mid = D.last || (refVenue() && D.books[refVenue()].mid); if (!mid) return;
+  const span = 60 * PIP, base = Math.round((mid - span) / BIN), n = Math.round(2 * span / BIN) + 1, arr = new Float32Array(n);
+  let any = false;
+  for (const v of VORDER) {
+    if (!S.venues[v] || Date.now() - D.books[v].ts > 30000) continue;
+    const off = S.align ? D.off[v] : 0;
+    for (const side of ['b', 'a']) for (const [p, q] of D.books[v][side]) {
+      const i = Math.round((p + off) / BIN) - base; if (i >= 0 && i < n) { arr[i] += q; any = true; }
+    }
+  }
+  if (!any) return;
+  D.heat.push({t: Date.now(), base, arr}); if (D.heat.length > 3 * 3600) D.heat.shift();
+  dirty = true;
+}
+
+// ====================================================================================
+// Deep Trades: big taker orders (joined across venues within 0.3 s) judged after a window:
+//   pushed = price ran the order's way >= move, absorbed = neither way >= move, trapped = against it >= move
+// ====================================================================================
+function deepReset() { D.deep = []; D.deepPtr = 0; D.burst = null; deepDirty = true; }
+let deepDirty = true;
+function lastTradeT() { return D.trades.length ? D.trades[D.trades.length - 1].t : 0; }
+function deepCollect() {
+  const min = bigMin(); if (!isFinite(min)) return;
+  const tNow = Math.max(lastTradeT(), D.demo ? Date.now() : 0);
+  const closeBurst = () => { const b = D.burst; if (b && b.q >= min) { b.p = b.pq / b.q; b.type = 'pending'; D.deep.push(b); if (D.deep.length > 5000) D.deep.shift(); deepDirty = true; } D.burst = null; };
+  while (D.deepPtr < D.orders.length) {
+    const o = D.orders[D.deepPtr];
+    if (D.deepPtr === D.orders.length - 1 && tNow - o.t1 < 1000) break;      // last order may still be growing
+    D.deepPtr++;
+    const b = D.burst;
+    if (b && b.s === o.s && o.t - b.t1 <= 300) { b.q += o.q; b.pq += o.pq; b.t1 = Math.max(b.t1, o.t1); b.n += o.n; b.last = o.last; b.venues.add(o.v); b.hi = Math.max(b.hi, o.last, o.p); b.lo = Math.min(b.lo, o.last, o.p); }
+    else { closeBurst(); D.burst = {t: o.t, t1: o.t1, q: o.q, pq: o.pq, s: o.s, n: o.n, last: o.last, venues: new Set([o.v]), hi: Math.max(o.p, o.last), lo: Math.min(o.p, o.last)}; }
+  }
+  if (D.burst && tNow - D.burst.t1 > 1000) closeBurst();
+}
+function priceAt(t) { const i = lowerBound(D.trades, t + 1) - 1; for (let j = i; j >= 0; j--) if (S.venues[D.trades[j].v]) return D.trades[j].p; return null; }
+function deepEval(all) {
+  const tNow = lastTradeT(), win = S.deepWin * 1000, thr = S.deepMove * PIP;
+  for (let k = D.deep.length - 1; k >= 0; k--) {
+    const e = D.deep[k];
+    if (e.res5 != null && e.type !== 'pending') { if (!all && tNow - e.t1 > 3600e3) break; continue; }
+    if (e.type === 'pending' && tNow >= e.t1 + win) {
+      let hi = -Infinity, lo = Infinity;
+      for (let i = lowerBound(D.trades, e.t1 + 1); i < D.trades.length && D.trades[i].t <= e.t1 + win; i++) { const tr = D.trades[i]; if (!S.venues[tr.v]) continue; if (tr.p > hi) hi = tr.p; if (tr.p < lo) lo = tr.p; }
+      if (!isFinite(hi)) { hi = lo = e.last; }
+      const fav = e.s > 0 ? hi - e.last : e.last - lo, adv = e.s > 0 ? e.last - lo : hi - e.last;
+      e.fav = fav / PIP; e.adv = adv / PIP;
+      e.type = fav >= thr && fav >= adv ? 'push' : adv >= thr && adv > fav ? 'trapped' : 'absorbed'; deepDirty = true;
+    }
+    if (e.res1 == null && tNow >= e.t1 + 60000) { const p = priceAt(e.t1 + 60000); if (p != null) { e.res1 = (p - e.last) * e.s / PIP; deepDirty = true; } }
+    if (e.res5 == null && tNow >= e.t1 + 300000) { const p = priceAt(e.t1 + 300000); if (p != null) { e.res5 = (p - e.last) * e.s / PIP; deepDirty = true; } }
+  }
+}
+function deepRetype() { for (const e of D.deep) { e.type = 'pending'; } deepEval(true); deepDirty = true; }
+const DEEP_NAME = {push: 'pushed', absorbed: 'absorbed', trapped: 'trapped', pending: 'waiting'};
+function deepStatsTable() {
+  const rows = [];
+  for (const s of [1, -1]) for (const k of ['push', 'absorbed', 'trapped']) {
+    const ev = D.deep.filter(e => e.s === s && e.type === k), done = ev.filter(e => e.res5 != null);
+    const way = done.filter(e => e.res5 > 0).length, avg = done.length ? done.reduce((a, e) => a + e.res5, 0) / done.length : null;
+    const d1 = ev.filter(e => e.res1 != null), avg1 = d1.length ? d1.reduce((a, e) => a + e.res1, 0) / d1.length : null;
+    rows.push({s, k, n: ev.length, n5: done.length, way: done.length ? way / done.length : null, avg5: avg, avg1});
+  }
+  return rows;
+}
+function renderDeep() {
+  if (!S.deep || !deepDirty) return; deepDirty = false;
+  const label = (s, k) => (s > 0 ? 'Big buys ' : 'Big sells ') + (k === 'absorbed' ? (s > 0 ? 'absorbed (sellers held)' : 'absorbed (buyers held)') : DEEP_NAME[k]);
+  const f = v => v == null ? '-' : (v >= 0 ? '+' : '') + v.toFixed(1);
+  const st = deepStatsTable();
+  document.getElementById('deepStats').innerHTML = `<div style="margin-bottom:4px">After each type, did price go the big order's way? Pips in the order's direction. ${D.deep.length} big orders since history start, judged after ${S.deepWin} s, ${S.deepMove} pip move.</div>
+    <table><tr><th>Big order</th><th>n</th><th>1m</th><th>5m</th><th>its way 5m</th></tr>${st.map(r => `<tr><td style="color:${r.s > 0 ? 'var(--buy)' : 'var(--sell)'}" title="${label(r.s, r.k)}">${(r.s > 0 ? 'Buys ' : 'Sells ') + DEEP_NAME[r.k]}</td><td>${r.n}</td><td>${f(r.avg1)}</td><td>${f(r.avg5)}</td><td>${r.way == null ? '-' : Math.round(r.way * 100) + '%'}</td></tr>`).join('')}</table>`;
+  const out = [];
+  for (let i = D.deep.length - 1; i >= 0 && out.length < 80; i--) { const e = D.deep[i]; out.push(`<div class="${e.s > 0 ? 'b' : 's'}" title="${label(e.s, e.type)}, ${e.n} fills on ${[...e.venues].map(v => VEN[v].name).join(' + ')}"><span>${fmtT(e.t, true)}</span><span>${e.s > 0 ? 'B' : 'S'}</span><span>${fmtQ(e.q)}</span><span class="k-${e.type}">${DEEP_NAME[e.type]}</span><span>${f(e.res1)}</span><span>${f(e.res5)}</span></div>`); }
+  document.getElementById('deepList').innerHTML = `<div style="color:var(--mut)"><span>time</span><span></span><span>size</span><span>type</span><span>1m</span><span>5m</span></div>` + out.join('');
+}
+function drawDeep() {
+  const t0 = tOf(-60), t1 = tOf(LAY.plot.w + 60), min = bigMin();
+  for (let i = lowerBound(D.deep, t0); i < D.deep.length; i++) {
+    const e = D.deep[i]; if (e.t > t1) break;
+    const x = xOf(e.t), y = yOf(e.p), r = Math.min(46, 5 + 9 * Math.sqrt(Math.max(0.1, e.q / (isFinite(min) ? min : e.q) - 0.6)));
+    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+    if (e.s > 0) { g.addColorStop(0, 'rgba(140,255,200,0.95)'); g.addColorStop(1, 'rgba(20,170,95,0.55)'); } else { g.addColorStop(0, 'rgba(255,170,180,0.95)'); g.addColorStop(1, 'rgba(200,30,55,0.55)'); }
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = e.s > 0 ? '#9dffd0' : '#ffb3bd'; ctx.stroke();
+    if (r >= 13) { ctx.fillStyle = '#04110a'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(fmtQ(e.q), x, y); }
+    ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    if (e.type === 'pending') { ctx.setLineDash([3, 3]); ctx.strokeStyle = '#ffffffaa'; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    else if (e.type === 'absorbed') { ctx.lineWidth = 3; ctx.strokeStyle = '#f5c542'; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 7); ctx.stroke(); ctx.fillStyle = '#f5c542'; ctx.fillText('A', x + r + 7, y); }
+    else if (e.type === 'trapped') { ctx.lineWidth = 3; ctx.strokeStyle = '#ff6bff'; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 7); ctx.stroke(); ctx.fillStyle = '#ff6bff'; ctx.fillText('T', x + r + 7, y); }
+    else { const d = e.s > 0 ? -1 : 1, ty = y + d * (r + 5); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x, ty + d * 9); ctx.lineTo(x - 6, ty); ctx.lineTo(x + 6, ty); ctx.closePath(); ctx.fill(); }
+    ctx.lineWidth = 1;
+  }
+}
+
+// ====================================================================================
+// Feeds (all public, no key). Each venue: open websocket, subscribe, keep alive, reconnect.
+// ====================================================================================
+const SOCK = {};
+let gen = 0;
+function setVS(v, state, err) { const st = D.stat[v]; st.state = state; if (err !== undefined) st.err = err; const d = document.getElementById('d_' + v); d.className = 'dot ' + (state === 'live' ? 'ok' : state === 'connecting' ? 'wait' : state === 'error' ? 'bad' : ''); }
+function openWS(v, url, onopen, onmsg, ping) {
+  const g = gen; let w, pingT = null, tries = (SOCK[v] && SOCK[v].tries) || 0;
+  closeWS(v);
+  setVS(v, 'connecting');
+  try { w = new WebSocket(url); } catch (e) { setVS(v, 'error', 'blocked'); return; }
+  SOCK[v] = {w, tries, pingT: null};
+  w.onopen = () => { if (g !== gen) return; SOCK[v].tries = 0; onopen(w); if (ping) SOCK[v].pingT = setInterval(() => { try { w.send(JSON.stringify(ping)); } catch (e) {} }, 25000); };
+  w.onmessage = ev => { if (g !== gen) return; D.stat[v].msgs++; let m; try { m = JSON.parse(ev.data); } catch (e) { return; } onmsg(m); };
+  w.onerror = () => { if (g !== gen) return; setVS(v, 'error', 'cannot reach'); };
+  w.onclose = () => {
+    if (g !== gen || !SOCK[v] || SOCK[v].w !== w) return;
+    clearInterval(SOCK[v].pingT); const t = Math.min(30000, 1000 * 2 ** Math.min(5, ++SOCK[v].tries));
+    setVS(v, 'error', 'reconnecting'); SOCK[v].timer = setTimeout(() => { if (g === gen && S.venues[v]) startVenue(v); }, t);
+  };
+}
+function closeWS(v) { const s = SOCK[v]; if (!s) return; clearInterval(s.pingT); clearTimeout(s.timer); try { s.w.onclose = null; s.w.close(); } catch (e) {} delete SOCK[v]; }
+
+function startKraken() {
+  const sym = PAIRS[S.pair].kraken;
+  openWS('kraken', 'wss://ws.kraken.com/v2', w => {
+    w.send(JSON.stringify({method: 'subscribe', params: {channel: 'book', symbol: [sym], depth: 500, snapshot: true}}));
+    w.send(JSON.stringify({method: 'subscribe', params: {channel: 'trade', symbol: [sym], snapshot: false}}));
+  }, m => {
+    if (m.method === 'subscribe' && m.success === false) { setVS('kraken', 'error', m.error || 'not found'); return; }
+    if (m.channel === 'book' && m.data) {
+      for (const d of m.data) {
+        const snap = m.type === 'snapshot';
+        bookSet('kraken', 'b', (d.bids || []).map(x => [x.price, x.qty]), snap, 500);
+        bookSet('kraken', 'a', (d.asks || []).map(x => [x.price, x.qty]), snap, 500);
+      }
+      bookTouched('kraken'); if (D.stat.kraken.state !== 'live') setVS('kraken', 'live', '');
+    } else if (m.channel === 'trade' && m.data) {
+      for (const d of m.data) addTrade('kraken', Date.parse(d.timestamp), +d.price, +d.qty, d.side === 'buy' ? 1 : -1, d.trade_id, true);
+      setVS('kraken', 'live', '');
+    }
+  }, {method: 'ping'});
+}
+function startBitstamp() {
+  const sym = PAIRS[S.pair].bitstamp;
+  openWS('bitstamp', 'wss://ws.bitstamp.net', w => {
+    w.send(JSON.stringify({event: 'bts:subscribe', data: {channel: 'order_book_' + sym}}));
+    w.send(JSON.stringify({event: 'bts:subscribe', data: {channel: 'live_trades_' + sym}}));
+  }, m => {
+    if (m.event === 'bts:request_reconnect') { startBitstamp(); return; }
+    if (m.event === 'data' && m.channel === 'order_book_' + sym) {
+      bookSet('bitstamp', 'b', m.data.bids.map(x => [+x[0], +x[1]]), true);
+      bookSet('bitstamp', 'a', m.data.asks.map(x => [+x[0], +x[1]]), true);
+      bookTouched('bitstamp'); if (D.stat.bitstamp.state !== 'live') setVS('bitstamp', 'live', '');
+    } else if (m.event === 'trade') {
+      const d = m.data; addTrade('bitstamp', Math.round(+d.microtimestamp / 1000), +d.price, +d.amount, d.type === 0 ? 1 : -1, d.id, true);
+    }
+  }, {event: 'bts:heartbeat'});
+}
+function startHL() {
+  const coin = PAIRS[S.pair].hl;
+  openWS('hl', 'wss://api.hyperliquid.xyz/ws', w => {
+    w.send(JSON.stringify({method: 'subscribe', subscription: {type: 'l2Book', coin}}));
+    w.send(JSON.stringify({method: 'subscribe', subscription: {type: 'trades', coin}}));
+  }, m => {
+    if (m.channel === 'l2Book' && m.data && m.data.levels) {
+      const [b, a] = m.data.levels;
+      bookSet('hl', 'b', b.map(x => [+x.px, +x.sz]), true); bookSet('hl', 'a', a.map(x => [+x.px, +x.sz]), true);
+      bookTouched('hl'); if (D.stat.hl.state !== 'live') setVS('hl', 'live', '');
+    } else if (m.channel === 'trades' && Array.isArray(m.data)) {
+      for (const t of m.data) addTrade('hl', t.time, +t.px, +t.sz, t.side === 'B' ? 1 : -1, t.tid, true);
+    }
+  }, {method: 'ping'});
+}
+// Binance market-data-only host (no account): aggregated trades + diff book on top of a REST snapshot (1000 levels)
+function startBinance() {
+  const sym = PAIRS[S.pair].binance, g = gen; let buf = [], lastId = 0, synced = false, partial = false;
+  const snap = async () => {
+    try {
+      const r = await fetch(`https://data-api.binance.vision/api/v3/depth?symbol=${sym.toUpperCase()}&limit=1000`); const j = await r.json(); if (g !== gen) return;
+      bookSet('binance', 'b', j.bids.map(x => [+x[0], +x[1]]), true); bookSet('binance', 'a', j.asks.map(x => [+x[0], +x[1]]), true);
+      lastId = j.lastUpdateId; synced = true;
+      for (const e of buf) if (e.u > lastId) applyDiff(e); buf = []; bookTouched('binance');
+    } catch (e) { partial = true; }   // browser blocked the snapshot: fall back to the 20-level book stream
+  };
+  const applyDiff = e => { bookSet('binance', 'b', e.b.map(x => [+x[0], +x[1]]), false, 1000); bookSet('binance', 'a', e.a.map(x => [+x[0], +x[1]]), false, 1000); lastId = e.u; };
+  openWS('binance', `wss://data-stream.binance.vision/stream?streams=${sym}@aggTrade/${sym}@depth@100ms/${sym}@depth20@100ms`, () => { snap(); }, m => {
+    const d = m.data; if (!d) return;
+    if (d.e === 'aggTrade') { addTrade('binance', d.T, +d.p, +d.q, d.m ? -1 : 1, d.a, true); setVS('binance', 'live', ''); }
+    else if (d.e === 'depthUpdate') { if (!synced) { buf.push(d); if (buf.length > 500) buf.shift(); return; } if (d.u <= lastId) return; applyDiff(d); bookTouched('binance'); if (D.stat.binance.state !== 'live') setVS('binance', 'live', ''); }
+    else if (d.lastUpdateId && d.bids && (partial || !synced)) { bookSet('binance', 'b', d.bids.map(x => [+x[0], +x[1]]), true); bookSet('binance', 'a', d.asks.map(x => [+x[0], +x[1]]), true); bookTouched('binance'); if (D.stat.binance.state !== 'live') setVS('binance', 'live', ''); }
+  });
+}
+function startVenue(v) { if (!PAIRS[S.pair][v]) return; ({kraken: startKraken, bitstamp: startBitstamp, binance: startBinance, hl: startHL})[v](); }
+
+// history: last hours of trades, where the venue's public REST allows a browser to read it
+async function backfill(v, g) {
+  try {
+    if (v === 'kraken') {
+      let since = String((Date.now() - 4 * 3600e3) * 1e6);
+      for (let i = 0; i < 20 && g === gen; i++) {
+        const r = await fetch(`https://api.kraken.com/0/public/Trades?pair=${PAIRS[S.pair].kraken.replace('/', '')}&since=${since}&count=1000`);
+        const j = await r.json(); if (j.error && j.error.length) throw new Error(j.error.join(','));
+        const key = Object.keys(j.result).find(k => k !== 'last'), arr = j.result[key] || [];
+        if (g !== gen) return;
+        for (const x of arr) addTrade('kraken', Math.round(+x[2] * 1000), +x[0], +x[1], x[3] === 'b' ? 1 : -1, x[6], false);
+        since = j.result.last; if (arr.length < 1000) break;
+        await new Promise(r => setTimeout(r, 1200));
+      }
+    } else if (v === 'bitstamp') {
+      throw new Error('Bitstamp history is not readable from a browser (no CORS)');
+      const r = await fetch(`https://www.bitstamp.net/api/v2/transactions/${PAIRS[S.pair].bitstamp}/?time=day`);
+      const arr = await r.json(); if (g !== gen) return;
+      const cut = Date.now() - 6 * 3600e3;
+      for (const x of arr.reverse()) { const t = +x.date * 1000; if (t >= cut) addTrade('bitstamp', t, +x.price, +x.amount, +x.type === 0 ? 1 : -1, x.tid, false); }
+    } else if (v === 'binance') {
+      let start = Date.now() - 4 * 3600e3;
+      for (let i = 0; i < 15 && g === gen; i++) {
+        const r = await fetch(`https://data-api.binance.vision/api/v3/aggTrades?symbol=${PAIRS[S.pair].binance.toUpperCase()}&startTime=${start}&limit=1000`);
+        const arr = await r.json(); if (g !== gen || !Array.isArray(arr)) break;
+        for (const x of arr) addTrade('binance', x.T, +x.p, +x.q, x.m ? -1 : 1, x.a, false);
+        if (arr.length < 1000) break; start = arr[arr.length - 1].T + 1; await new Promise(r => setTimeout(r, 300));
+      }
+    } else if (v === 'hl') {
+      const r = await fetch('https://api.hyperliquid.xyz/info', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({type: 'recentTrades', coin: PAIRS[S.pair].hl})});
+      const arr = await r.json(); if (g !== gen) return;
+      for (const t of arr.reverse()) addTrade('hl', t.time, +t.px, +t.sz, t.side === 'B' ? 1 : -1, t.tid, false);
+    }
+    D.stat[v].hist = 'ok';
+  } catch (e) { D.stat[v].hist = 'no'; }
+  if (needRebuild) { needRebuild = false; rebuild(); }
+}
+
+function startAll() {
+  gen++; const g = gen;
+  for (const v of VORDER) closeWS(v);
+  D.trades = []; D.heat = []; D.off = {kraken: 0, bitstamp: 0, binance: 0, hl: 0}; D.offKnown = {}; D.pending = []; D.ref = null; startedAt = Date.now(); D.last = null;
+  for (const v of VORDER) { D.books[v] = {b: new Map(), a: new Map(), mid: 0, ts: 0}; D.ids[v] = new Set(); D.stat[v] = {state: 'off', trades: 0, lastT: 0, lags: [], err: '', levels: 0, msgs: 0}; setVS(v, 'off'); }
+  rebuild(); view.follow = true; view.center = 0; tapeClear(); stopDemo();
+  if (DEMO_FORCED) { startDemo(); return; }
+  for (const v of VORDER) if (S.venues[v] && PAIRS[S.pair][v]) { startVenue(v); backfill(v, g); }
+  setTimeout(() => { if (g === gen && !VORDER.some(v => D.stat[v].msgs > 0)) startDemo(); }, 12000);
+}
+
+// ---------- demo data, only when no live feed can be reached (clearly labelled) ----------
+let demoT = null;
+function startDemo() {
+  D.demo = true; document.getElementById('demo').style.display = 'block';
+  let p = S.pair === 'EUR/USD' ? 1.0665 : 1.2830, t0 = Date.now() - 3 * 3600e3, vel = 0;
+  const step = (t, live) => {
+    vel = vel * 0.97 + (Math.random() - 0.5) * 0.000004; p += vel + (Math.random() - 0.5) * 0.00002;
+    const n = 1 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) { const s = Math.random() < 0.5 + vel * 20000 ? 1 : -1; const q = Math.round(Math.exp(Math.random() * 5 + 4)); addTrade('kraken', t + i, +(p + s * 0.00001).toFixed(5), q, s, null, live); }
+  };
+  for (let t = t0; t < Date.now(); t += 2500) step(t, false);
+  rebuild();
+  const book = () => {
+    const mid = Math.round(p / 0.00001) * 0.00001, b = [], a = [];
+    for (let i = 1; i <= 300; i++) { const w = 1 + 8 * Math.exp(-(((i % 37) - 18) ** 2) / 6) + (i % 50 === 0 ? 30 : 0); b.push([+(mid - i * 0.00001).toFixed(5), Math.round(w * 4000 * (0.6 + Math.random() * 0.4))]); a.push([+(mid + i * 0.00001).toFixed(5), Math.round(w * 4000 * (0.6 + Math.random() * 0.4))]); }
+    bookSet('kraken', 'b', b, true); bookSet('kraken', 'a', a, true); bookTouched('kraken');
+  };
+  book(); setVS('kraken', 'live', 'demo');
+  demoT = setInterval(() => { step(Date.now(), true); if (Math.random() < 0.3) book(); }, 400);
+}
+function stopDemo() { clearInterval(demoT); demoT = null; D.demo = false; document.getElementById('demo').style.display = 'none'; }
+
+// ====================================================================================
+// View and drawing
+// ====================================================================================
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), tip = document.getElementById('tip');
+let W = 0, H = 0, DPR = 1, dirty = true;
+const view = {candleW: window.innerWidth < 700 ? 34 : 64, rowH: 14, rightT: 0, center: 0, follow: true, mouse: null};
+const LAY = {};
+function layout() {
+  const r = cv.getBoundingClientRect(); DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = Math.max(300, r.width); H = Math.max(200, r.height);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  const domW = S.dom ? (W < 700 ? Math.max(120, W * 0.3) : Math.min(250, Math.max(170, W * 0.17))) : 0, axisW = W < 700 ? 54 : 62, timeH = 20, cvdH = S.cvd ? Math.round(Math.max(70, H * 0.17)) : 0;
+  LAY.plot = {x: 0, y: 0, w: W - domW - axisW, h: H - timeH - cvdH};
+  LAY.axis = {x: LAY.plot.w, y: 0, w: axisW, h: LAY.plot.h};
+  LAY.dom = {x: LAY.plot.w + axisW, y: 0, w: domW, h: LAY.plot.h};
+  LAY.time = {x: 0, y: LAY.plot.h, w: LAY.plot.w, h: timeH};
+  LAY.cvd = {x: 0, y: LAY.plot.h + timeH, w: LAY.plot.w, h: cvdH};
+  dirty = true;
+}
+const xOf = t => LAY.plot.w - (view.rightT - t) / (S.tf * 1000) * view.candleW;
+const tOf = x => view.rightT - (LAY.plot.w - x) / view.candleW * S.tf * 1000;
+const yOf = p => LAY.plot.h / 2 - (p - view.center) / D.row * view.rowH;
+const pOf = y => view.center + (LAY.plot.h / 2 - y) / view.rowH * D.row;
+function fmtQ(q) { q = Math.abs(q); return q >= 1e7 ? (q / 1e6).toFixed(0) + 'M' : q >= 1e6 ? (q / 1e6).toFixed(1) + 'M' : q >= 1e5 ? (q / 1e3).toFixed(0) + 'k' : q >= 1e3 ? (q / 1e3).toFixed(1) + 'k' : q >= 10 ? q.toFixed(0) : q.toFixed(1); }
+function fmtP(p) { return p.toFixed(PAIRS[S.pair].dp); }
+function fmtT(t, sec) { const d = new Date(t); return d.toLocaleTimeString([], sec ? {hour: '2-digit', minute: '2-digit', second: '2-digit'} : {hour: '2-digit', minute: '2-digit'}); }
+const HEAT_LUT = (() => { // dark blue -> blue -> cyan -> green -> yellow -> orange -> white, like a liquidity heat map
+  const stops = [[0, 6, 10, 28], [0.2, 12, 40, 110], [0.42, 20, 110, 200], [0.6, 60, 200, 230], [0.75, 250, 225, 80], [0.88, 255, 140, 40], [1, 255, 248, 235]];
+  const lut = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) { const x = i / 255; let k = 0; while (k < stops.length - 2 && x > stops[k + 1][0]) k++; const a = stops[k], b = stops[k + 1], f = (x - a[0]) / (b[0] - a[0]); for (let c = 0; c < 3; c++) lut[i * 3 + c] = a[c + 1] + (b[c + 1] - a[c + 1]) * f; }
+  return lut;
+})();
+
+function followView() {
+  const lastK = D.corder.length ? D.corder[D.corder.length - 1] : Math.floor(Date.now() / 1000 / S.tf) * S.tf * 1000;
+  if (view.follow) view.rightT = Math.max(lastK, Math.floor(Date.now() / 1000 / S.tf) * S.tf * 1000) + S.tf * 1000 * (2 + 60 / view.candleW);
+  const lp = D.last || (refVenue() && D.books[refVenue()].mid);
+  if (!view.center && lp) view.center = lp;
+  if (view.follow && lp) { const y = yOf(lp); if (y < LAY.plot.h * 0.2 || y > LAY.plot.h * 0.8) view.center += (lp - view.center) * 0.15; }
+}
+
+function draw() {
+  followView();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#07090f'; ctx.fillRect(0, 0, W, H);
+  const P = LAY.plot;
+  ctx.save(); ctx.beginPath(); ctx.rect(P.x, P.y, P.w, P.h); ctx.clip();
+  drawGrid();
+  if (S.heat) drawHeat();
+  drawSessions();
+  drawCandles();
+  if (S.vwap) drawVWAP();
+  if (S.bub) { if (S.deep) drawDeep(); else drawBubbles(); }
+  if (S.vp) drawProfile();
+  drawLastLine();
+  ctx.restore();
+  drawAxis(); drawTimeAxis();
+  if (S.dom) drawDOM();
+  if (S.cvd) drawCVD();
+  drawCrosshair();
+}
+function visRows() { const lo = pOf(LAY.plot.h), hi = pOf(0); return [Math.floor(lo / D.row), Math.ceil(hi / D.row)]; }
+function niceStep(rows) { const want = Math.max(1, 40 / view.rowH); const c = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000]; return c.find(x => x >= want) || 1000; }
+function drawGrid() {
+  const [r0, r1] = visRows(), st = niceStep();
+  ctx.strokeStyle = '#ffffff0a'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let r = Math.ceil(r0 / st) * st; r <= r1; r += st) { const y = Math.round(yOf(r * D.row)) + 0.5; ctx.moveTo(0, y); ctx.lineTo(LAY.plot.w, y); }
+  ctx.stroke();
+}
+function drawSessions() { // London 08:00 and New York 08:00 local opens, marked lightly
+  const t0 = tOf(0), t1 = tOf(LAY.plot.w); if (t1 - t0 > 5 * 864e5) return;
+  const marks = [['Tokyo', 'Asia/Tokyo', 9], ['London', 'Europe/London', 8], ['New York', 'America/New_York', 8]];
+  ctx.font = '10px system-ui'; ctx.textBaseline = 'top';
+  for (let d = Math.floor(t0 / 864e5) - 1; d <= Math.floor(t1 / 864e5) + 1; d++) for (const [n, tz, h] of marks) {
+    const t = zoneTime(d * 864e5, tz, h); if (t < t0 || t > t1) continue;
+    const x = Math.round(xOf(t)) + 0.5; ctx.strokeStyle = '#f5c54233'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, LAY.plot.h); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#f5c54288'; ctx.fillText(n + ' open', x + 3, 4);
+  }
+}
+function zoneTime(dayMs, tz, hour) { // UTC ms of `hour`:00 local time in tz on the UTC day dayMs
+  const guess = dayMs + hour * 3600e3; const f = new Intl.DateTimeFormat('en-US', {timeZone: tz, hour: 'numeric', hourCycle: 'h23', day: 'numeric'});
+  for (let off = -14; off <= 14; off++) { const t = guess - off * 3600e3; const parts = f.formatToParts(t); const hh = +parts.find(x => x.type === 'hour').value, dd = +parts.find(x => x.type === 'day').value; if (hh === hour && dd === new Date(dayMs).getUTCDate()) return t; }
+  return NaN;
+}
+// ---- heat map: one image column per stored second (thinned to the screen), one pixel row per display row ----
+let heatCanvas = document.createElement('canvas'), heatCtx = heatCanvas.getContext('2d');
+function drawHeat() {
+  if (!D.heat.length) return;
+  const t0 = tOf(0), t1 = tOf(LAY.plot.w);
+  let i0 = lowerBound(D.heat, t0 - 1000), i1 = lowerBound(D.heat, t1 + 1000); if (i1 <= i0) return;
+  const [r0, r1] = visRows(); const nr = Math.min(1200, r1 - r0 + 1); if (nr <= 0) return;
+  const pxCols = Math.max(1, Math.floor(LAY.plot.w)), nFrames = i1 - i0, stride = Math.max(1, Math.ceil(nFrames / pxCols)), nc = Math.ceil(nFrames / stride);
+  const vals = new Float32Array(nc * nr), binsPerRow = D.row / BIN;
+  for (let c = 0; c < nc; c++) {
+    const f = D.heat[i0 + c * stride];
+    for (let rr = 0; rr < nr; rr++) {
+      const r = r1 - rr, pLo = (r - 0.5) * D.row, bLo = Math.ceil(pLo / BIN - 1e-9) - f.base, bHi = bLo + Math.max(1, Math.round(binsPerRow));
+      let s = 0; for (let b = Math.max(0, bLo); b < Math.min(f.arr.length, bHi); b++) s += f.arr[b];
+      vals[c * nr + rr] = s;
+    }
+  }
+  // scale: 97th percentile of non-zero cells, so a few giant orders don't wash the rest out
+  const nz = []; for (let i = 0; i < vals.length; i += Math.max(1, Math.floor(vals.length / 20000))) if (vals[i] > 0) nz.push(vals[i]);
+  if (!nz.length) return; nz.sort((a, b) => a - b); const top = nz[Math.floor(nz.length * 0.995)] / S.heatGain, floor = nz[Math.floor(nz.length * 0.35)];
+  if (heatCanvas.width !== nc || heatCanvas.height !== nr) { heatCanvas.width = nc; heatCanvas.height = nr; }
+  const img = heatCtx.createImageData(nc, nr), px = img.data;
+  for (let c = 0; c < nc; c++) for (let rr = 0; rr < nr; rr++) {
+    const v = vals[c * nr + rr], o = (rr * nc + c) * 4; if (!(v > 0)) { px[o + 3] = 0; continue; }
+    // log scale between a floor (typical small order) and the top, so only real walls light up
+    const f = Math.max(0, Math.min(1, Math.log(1 + v / floor) / Math.log(1 + top / floor))), k = Math.round(255 * f ** 1.8);
+    px[o] = HEAT_LUT[k * 3]; px[o + 1] = HEAT_LUT[k * 3 + 1]; px[o + 2] = HEAT_LUT[k * 3 + 2]; px[o + 3] = Math.round(15 + 205 * f ** 2);
+  }
+  heatCtx.putImageData(img, 0, 0);
+  const xa = xOf(D.heat[i0].t), xb = xOf(D.heat[i1 - 1].t + 1000), yTop = yOf((r1 + 0.5) * D.row);
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(heatCanvas, xa, yTop, xb - xa, nr * view.rowH);
+  heatTop = top;
+}
+let heatTop = 1;
+function lowerNum(arr, t) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < t) lo = m + 1; else hi = m; } return lo; }
+function lowerBound(arr, t) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].t < t) lo = m + 1; else hi = m; } return lo; }
+// ---- footprint candles ----
+function drawCandles() {
+  const cw = view.candleW, rh = view.rowH, t0 = tOf(-cw), t1 = tOf(LAY.plot.w + cw);
+  let mode = S.fpm;
+  if ((mode === 'bidask' || mode === 'delta' || mode === 'volume') && (cw < (mode === 'bidask' ? 62 : 34) || rh < 10)) mode = cw >= 14 && rh >= 2 ? 'profile' : 'candle';
+  if (mode === 'profile' && (cw < 10)) mode = 'candle';
+  const fs = Math.min(12, Math.max(8, rh - 3)); ctx.font = `${fs}px ui-monospace,Menlo,Consolas,monospace`; ctx.textBaseline = 'middle';
+  const ks = D.corder;
+  for (let i = lowerNum(ks, t0); i < ks.length; i++) {
+    const k = ks[i]; if (k > t1) break; const c = D.candles.get(k); if (!c || !c.n) continue;
+    const x = xOf(k), up = c.c >= c.o, col = up ? '#26d07c' : '#ff4d5e';
+    const yh = yOf(c.h + D.row / 2), yl = yOf(c.l - D.row / 2);
+    if (mode === 'candle') {
+      const bw = Math.max(1, cw * 0.7), bx = x + (cw - bw) / 2, xm = Math.round(x + cw / 2) + 0.5;
+      ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(xm, yOf(c.h)); ctx.lineTo(xm, yOf(c.l)); ctx.stroke();
+      const yo = yOf(c.o), yc = yOf(c.c); ctx.fillStyle = col; ctx.fillRect(bx, Math.min(yo, yc), bw, Math.max(1, Math.abs(yc - yo)));
+      continue;
+    }
+    // cells
+    let maxV = 0, pocR = null, pocV = -1;
+    for (const [r, v] of c.rows) { const t = v.b + v.s; if (t > pocV) { pocV = t; pocR = r; } maxV = Math.max(maxV, t, mode === 'delta' ? Math.abs(v.b - v.s) : 0); }
+    const pad = 1.5, inner = cw - pad * 2;
+    // candle body outline behind the cells
+    const yo = yOf(c.o), yc = yOf(c.c);
+    ctx.fillStyle = up ? '#26d07c14' : '#ff4d5e14'; ctx.fillRect(x + pad, yh, inner, yl - yh);
+    ctx.fillStyle = col; ctx.fillRect(x + pad, Math.min(yo, yc) - (Math.abs(yc - yo) < 1 ? 0.5 : 0), 2, Math.max(1, Math.abs(yc - yo)) + rh * 0.0);
+    for (const [r, v] of c.rows) {
+      const y = yOf(r * D.row), top = y - rh / 2, tot = v.b + v.s, dl = v.b - v.s;
+      if (mode === 'profile') {
+        const w = Math.max(1, (inner - 4) * tot / maxV);
+        ctx.fillStyle = dl >= 0 ? 'rgba(38,208,124,' + (0.35 + 0.5 * tot / maxV) + ')' : 'rgba(255,77,94,' + (0.35 + 0.5 * tot / maxV) + ')';
+        ctx.fillRect(x + pad + 4, top + 0.5, w, Math.max(1, rh - 1));
+        if (r === pocR) { ctx.strokeStyle = '#f5c542'; ctx.strokeRect(x + pad + 4, top + 0.5, w, Math.max(1, rh - 1)); }
+        continue;
+      }
+      // imbalances (diagonal, 3x, DeepCharts / ATAS style): buy at r vs sell one row below; sell at r vs buy one row above
+      const below = c.rows.get(r - 1), above = c.rows.get(r + 1);
+      const buyImb = v.b > 0 && v.b >= 3 * (below ? below.s : 0) && v.b >= pocV * 0.08;
+      const sellImb = v.s > 0 && v.s >= 3 * (above ? above.b : 0) && v.s >= pocV * 0.08;
+      const a = 0.08 + 0.5 * tot / maxV;
+      if (mode === 'bidask') {
+        ctx.fillStyle = `rgba(255,77,94,${(0.06 + 0.45 * v.s / maxV).toFixed(3)})`; ctx.fillRect(x + pad + 3, top + 0.5, inner / 2 - 3, rh - 1);
+        ctx.fillStyle = `rgba(38,208,124,${(0.06 + 0.45 * v.b / maxV).toFixed(3)})`; ctx.fillRect(x + pad + inner / 2, top + 0.5, inner / 2, rh - 1);
+        ctx.textAlign = 'right'; ctx.fillStyle = sellImb ? '#ff7d8a' : '#c9cfdd'; ctx.font = `${sellImb ? 'bold ' : ''}${fs}px ui-monospace,Menlo,Consolas,monospace`;
+        ctx.fillText(v.s ? fmtQ(v.s) : '-', x + pad + inner / 2 - 3, y);
+        ctx.textAlign = 'left'; ctx.fillStyle = buyImb ? '#5cf0a5' : '#c9cfdd'; ctx.font = `${buyImb ? 'bold ' : ''}${fs}px ui-monospace,Menlo,Consolas,monospace`;
+        ctx.fillText(v.b ? fmtQ(v.b) : '-', x + pad + inner / 2 + 3, y);
+        ctx.fillStyle = '#ffffff22'; ctx.fillRect(x + pad + inner / 2 - 0.5, top + 1, 1, rh - 2);
+      } else if (mode === 'delta') {
+        ctx.fillStyle = dl >= 0 ? `rgba(38,208,124,${(0.08 + 0.55 * Math.abs(dl) / maxV).toFixed(3)})` : `rgba(255,77,94,${(0.08 + 0.55 * Math.abs(dl) / maxV).toFixed(3)})`;
+        ctx.fillRect(x + pad + 3, top + 0.5, inner - 3, rh - 1);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#e6e9f2'; ctx.fillText((dl >= 0 ? '+' : '-') + fmtQ(dl), x + pad + 1.5 + inner / 2, y);
+      } else {
+        ctx.fillStyle = `rgba(74,163,255,${a.toFixed(3)})`; ctx.fillRect(x + pad + 3, top + 0.5, inner - 3, rh - 1);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#e6e9f2'; ctx.fillText(fmtQ(tot), x + pad + 1.5 + inner / 2, y);
+      }
+      if (buyImb || sellImb) { ctx.fillStyle = buyImb ? '#26d07c' : '#ff4d5e'; ctx.fillRect(buyImb ? x + cw - pad - 2 : x + pad + 3, top + 1, 2, rh - 2); }
+      if (r === pocR) { ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 1.2; ctx.strokeRect(x + pad + 3.5, top + 0.5, inner - 4, rh - 1); ctx.lineWidth = 1; }
+    }
+    ctx.font = `${fs}px ui-monospace,Menlo,Consolas,monospace`;
+    // stacked imbalances (3+ rows in a row): a zone line carried to the right
+    stacked(c, x, cw, pocV);
+    // summary under the candle
+    if (cw >= 34) {
+      const dl = c.buy - c.sell, ys = yl + 9;
+      ctx.textAlign = 'center'; ctx.font = '10px ui-monospace,Menlo,Consolas,monospace';
+      ctx.fillStyle = dl >= 0 ? '#26d07c' : '#ff4d5e'; ctx.fillText((dl >= 0 ? '+' : '-') + fmtQ(dl), x + cw / 2, ys);
+      ctx.fillStyle = '#7d869c'; ctx.fillText(fmtQ(c.buy + c.sell), x + cw / 2, ys + 12);
+      ctx.font = `${fs}px ui-monospace,Menlo,Consolas,monospace`;
+    }
+  }
+}
+function stacked(c, x, cw, pocV) {
+  const rows = [...c.rows.keys()].sort((a, b) => a - b); let runB = [], runS = [];
+  const flush = (run, side) => {
+    if (run.length < 3) return; const yA = yOf((run[run.length - 1] + 0.5) * D.row), yB = yOf((run[0] - 0.5) * D.row);
+    ctx.fillStyle = side > 0 ? '#26d07c18' : '#ff4d5e18'; ctx.fillRect(x + cw, yA, Math.min(LAY.plot.w - x - cw, cw * 12), yB - yA);
+    ctx.fillStyle = side > 0 ? '#26d07c' : '#ff4d5e'; ctx.fillRect(x + cw - 1, yA, 2, yB - yA);
+  };
+  for (const r of rows) {
+    const v = c.rows.get(r), below = c.rows.get(r - 1), above = c.rows.get(r + 1);
+    const bi = v.b > 0 && v.b >= 3 * (below ? below.s : 0) && v.b >= pocV * 0.08, si = v.s > 0 && v.s >= 3 * (above ? above.b : 0) && v.s >= pocV * 0.08;
+    if (bi && (!runB.length || runB[runB.length - 1] === r - 1)) runB.push(r); else { flush(runB, 1); runB = bi ? [r] : []; }
+    if (si && (!runS.length || runS[runS.length - 1] === r - 1)) runS.push(r); else { flush(runS, -1); runS = si ? [r] : []; }
+  }
+  flush(runB, 1); flush(runS, -1);
+}
+function drawVWAP() {
+  const t0 = tOf(0) - 20000, t1 = tOf(LAY.plot.w); ctx.strokeStyle = '#c38bff'; ctx.lineWidth = 1.4; ctx.beginPath(); let started = false, lastDay = null;
+  for (const v of D.vwapPts) { if (v.t < t0 || v.t > t1) continue; const x = xOf(v.t), y = yOf(v.p); if (!started || v.day !== lastDay) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y); lastDay = v.day; }
+  ctx.stroke(); ctx.lineWidth = 1;
+}
+function drawBubbles() {
+  const min = bigMin(); if (!isFinite(min)) return; const t0 = tOf(-40), t1 = tOf(LAY.plot.w + 40);
+  const i0 = lowerBound(D.orders, t0);
+  for (let i = i0; i < D.orders.length; i++) {
+    const o = D.orders[i]; if (o.t > t1) break; if (o.q < min) continue;
+    const x = xOf(o.t) + 0, y = yOf(o.p), r = Math.min(46, 5 + 9 * Math.sqrt(o.q / min - 0.6));
+    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+    if (o.s > 0) { g.addColorStop(0, 'rgba(140,255,200,0.95)'); g.addColorStop(1, 'rgba(20,170,95,0.55)'); } else { g.addColorStop(0, 'rgba(255,170,180,0.95)'); g.addColorStop(1, 'rgba(200,30,55,0.55)'); }
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = o.s > 0 ? '#9dffd0' : '#ffb3bd'; ctx.stroke();
+    if (r >= 13) { ctx.fillStyle = '#04110a'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(fmtQ(o.q), x, y); }
+  }
+}
+function drawProfile() { // visible-range volume profile on the right of the chart
+  const t0 = tOf(0), t1 = tOf(LAY.plot.w), prof = new Map(); let tot = 0;
+  for (const k of D.corder) { if (k + S.tf * 1000 < t0 || k > t1) continue; for (const [r, v] of D.candles.get(k).rows) { let p = prof.get(r); if (!p) { p = {b: 0, s: 0}; prof.set(r, p); } p.b += v.b; p.s += v.s; tot += v.b + v.s; } }
+  if (!prof.size) return;
+  let max = 0, poc = null; for (const [r, p] of prof) if (p.b + p.s > max) { max = p.b + p.s; poc = r; }
+  // value area: grow from the POC until 70% of volume
+  const keys = [...prof.keys()].sort((a, b) => a - b); let lo = keys.indexOf(poc), hi = lo, acc = max;
+  while (acc < tot * 0.7 && (lo > 0 || hi < keys.length - 1)) { const dn = lo > 0 ? prof.get(keys[lo - 1]) : null, upv = hi < keys.length - 1 ? prof.get(keys[hi + 1]) : null; const a = dn ? dn.b + dn.s : -1, b = upv ? upv.b + upv.s : -1; if (b >= a) { hi++; acc += b; } else { lo--; acc += a; } }
+  const vaL = keys[lo], vaH = keys[hi], pw = Math.min(140, LAY.plot.w * 0.14), x0 = 0;
+  ctx.fillStyle = '#0a0d14b0'; ctx.fillRect(0, 0, pw + 4, LAY.plot.h);
+  const bh = Math.max(1, view.rowH - (view.rowH > 4 ? 1 : 0));
+  for (const [r, p] of prof) {
+    const y = yOf(r * D.row) - view.rowH / 2, w = pw * (p.b + p.s) / max, wb = w * p.b / (p.b + p.s), inVA = r >= vaL && r <= vaH;
+    ctx.fillStyle = r === poc ? '#f5c542' : inVA ? '#4aa3ff99' : '#4aa3ff44'; ctx.fillRect(0, y, w, bh);
+    if (r !== poc && view.rowH >= 3) { ctx.fillStyle = inVA ? '#26d07c88' : '#26d07c40'; ctx.fillRect(0, y, wb, bh); }
+    if (view.rowH >= 11 && w > 30 && (r === poc || p.b + p.s > max * 0.5)) { ctx.fillStyle = '#e6e9f2'; ctx.font = '9px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(fmtQ(p.b + p.s), 3, y + bh / 2); }
+  }
+  ctx.strokeStyle = '#4aa3ffaa'; ctx.setLineDash([4, 3]); ctx.beginPath();
+  for (const r of [vaL, vaH]) { const y = Math.round(yOf((r + (r === vaH ? 0.5 : -0.5)) * D.row)) + 0.5; ctx.moveTo(0, y); ctx.lineTo(LAY.plot.w, y); }
+  ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#7d869c'; ctx.font = '10px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('Visible profile', 4, 4);
+  LAY.vpInfo = {poc, vaL, vaH};
+}
+function drawLastLine() {
+  const ref = refVenue(); if (!D.last) return; const y = Math.round(yOf(D.last)) + 0.5;
+  ctx.strokeStyle = '#ffffff55'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LAY.plot.w, y); ctx.stroke(); ctx.setLineDash([]);
+}
+function drawAxis() {
+  const A = LAY.axis; ctx.fillStyle = '#0c1019'; ctx.fillRect(A.x, A.y, A.w, A.h); ctx.strokeStyle = '#1f2637'; ctx.beginPath(); ctx.moveTo(A.x + 0.5, 0); ctx.lineTo(A.x + 0.5, A.h); ctx.stroke();
+  const [r0, r1] = visRows(), st = niceStep(); ctx.font = '11px ui-monospace,Menlo,Consolas,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#9aa3b8';
+  for (let r = Math.ceil(r0 / st) * st; r <= r1; r += st) { const y = yOf(r * D.row); if (y < 6 || y > A.h - 6) continue; ctx.fillText(fmtP(r * D.row), A.x + 5, y); }
+  const tag = (p, bg, fg) => { const y = yOf(p); if (y < 0 || y > A.h) return; ctx.fillStyle = bg; ctx.fillRect(A.x + 1, y - 8, A.w - 1, 16); ctx.fillStyle = fg; ctx.fillText(fmtP(p), A.x + 5, y); };
+  const rv = refVenue();
+  if (rv && D.books[rv].bb) { tag(D.books[rv].bb + (S.align ? D.off[rv] : 0), '#123a28', '#7ff0b8'); tag(D.books[rv].ba + (S.align ? D.off[rv] : 0), '#3d1820', '#ff9aa6'); }
+  if (D.last) { const up = D.corder.length && D.candles.get(D.corder[D.corder.length - 1]).c >= D.candles.get(D.corder[D.corder.length - 1]).o; tag(D.last, up ? '#26d07c' : '#ff4d5e', '#05070c'); }
+}
+function drawTimeAxis() {
+  const T = LAY.time; ctx.fillStyle = '#0c1019'; ctx.fillRect(T.x, T.y, T.w + LAY.axis.w, T.h);
+  const steps = [15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400].map(x => x * 1000);
+  const msPerPx = S.tf * 1000 / view.candleW, st = steps.find(s => s / msPerPx >= 90) || 86400e3;
+  const t0 = tOf(0), t1 = tOf(T.w); ctx.font = '11px system-ui'; ctx.fillStyle = '#9aa3b8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const tzo = new Date().getTimezoneOffset() * 60000;
+  for (let t = Math.ceil((t0 - tzo) / st) * st + tzo; t <= t1; t += st) { const x = xOf(t); ctx.fillText(fmtT(t, st < 60000), x, T.y + T.h / 2); ctx.fillStyle = '#ffffff08'; ctx.fillRect(Math.round(x), 0, 1, LAY.plot.h); ctx.fillStyle = '#9aa3b8'; }
+}
+function drawDOM() {
+  const Dm = LAY.dom; ctx.fillStyle = '#0a0d15'; ctx.fillRect(Dm.x, Dm.y, Dm.w, Dm.h);
+  // merged book of the ticked venues, binned to display rows
+  const bids = new Map(), asks = new Map();
+  for (const v of VORDER) { if (!S.venues[v] || Date.now() - D.books[v].ts > 30000) continue; const off = S.align ? D.off[v] : 0;
+    for (const [p, q] of D.books[v].b) { const r = rk(p + off); bids.set(r, (bids.get(r) || 0) + q); }
+    for (const [p, q] of D.books[v].a) { const r = rk(p + off); asks.set(r, (asks.get(r) || 0) + q); } }
+  const [r0, r1] = visRows(); let maxB = 1, maxT = 1;
+  for (let r = r0; r <= r1; r++) { maxB = Math.max(maxB, bids.get(r) || 0, asks.get(r) || 0); const t = D.domTraded.get(r); if (t) maxT = Math.max(maxT, t.b, t.s); }
+  const cols = Dm.w < 200 ? [['Bid', 0.36], ['Ask', 0.36], ['Delta', 0.28]] : [['Bid', 0.25], ['Ask', 0.25], ['Sold', 0.17], ['Bought', 0.17], ['Delta', 0.16]]; const cx = []; let acc = Dm.x;
+  const narrow = cols.length === 3;
+  for (const [n, f] of cols) { cx.push([acc, Dm.w * f, n]); acc += Dm.w * f; }
+  const rh = view.rowH, fs = Math.min(11, Math.max(8, rh - 2)), showText = rh >= 9;
+  ctx.font = `${fs}px ui-monospace,Menlo,Consolas,monospace`; ctx.textBaseline = 'middle';
+  let bestB = -Infinity, bestA = Infinity; for (const r of bids.keys()) bestB = Math.max(bestB, r); for (const r of asks.keys()) bestA = Math.min(bestA, r);
+  for (let r = r0; r <= r1; r++) {
+    const y = yOf(r * D.row), top = y - rh / 2; if (top > Dm.h || top + rh < 0) continue;
+    const b = bids.get(r) || 0, a = asks.get(r) || 0, tr = D.domTraded.get(r) || {b: 0, s: 0};
+    if (b) { const w = cx[0][1] * b / maxB; ctx.fillStyle = r === bestB ? '#1f9d5e' : '#1a5a3c'; ctx.fillRect(cx[0][0] + cx[0][1] - w, top + 0.5, w, Math.max(1, rh - 1)); }
+    if (a) { const w = cx[1][1] * a / maxB; ctx.fillStyle = r === bestA ? '#c2364a' : '#6b2430'; ctx.fillRect(cx[1][0], top + 0.5, w, Math.max(1, rh - 1)); }
+    if (!narrow && tr.s) { ctx.fillStyle = '#ff4d5e55'; ctx.fillRect(cx[2][0] + cx[2][1] * (1 - tr.s / maxT), top + 0.5, cx[2][1] * tr.s / maxT, Math.max(1, rh - 1)); }
+    if (!narrow && tr.b) { ctx.fillStyle = '#26d07c55'; ctx.fillRect(cx[3][0], top + 0.5, cx[3][1] * tr.b / maxT, Math.max(1, rh - 1)); }
+    if (showText) {
+      ctx.textAlign = 'right'; ctx.fillStyle = '#dfe5f0';
+      if (b) ctx.fillText(fmtQ(b), cx[0][0] + cx[0][1] - 3, y);
+      ctx.textAlign = 'left'; if (a) ctx.fillText(fmtQ(a), cx[1][0] + 3, y);
+      if (!narrow) { ctx.textAlign = 'right'; ctx.fillStyle = '#ff9aa6'; if (tr.s) ctx.fillText(fmtQ(tr.s), cx[2][0] + cx[2][1] - 2, y);
+        ctx.textAlign = 'left'; ctx.fillStyle = '#8ff5c3'; if (tr.b) ctx.fillText(fmtQ(tr.b), cx[3][0] + 2, y); }
+      const dc = cx[cx.length - 1], dl = tr.b - tr.s; if (tr.b || tr.s) { ctx.textAlign = 'right'; ctx.fillStyle = dl >= 0 ? '#26d07c' : '#ff4d5e'; ctx.fillText((dl >= 0 ? '+' : '-') + fmtQ(dl), dc[0] + dc[1] - 3, y); }
+    }
+  }
+  if (D.last) { const y = yOf(D.last); ctx.strokeStyle = '#f5c542'; ctx.strokeRect(Dm.x + 0.5, y - rh / 2, Dm.w - 1, rh); }
+  ctx.fillStyle = '#0f131dee'; ctx.fillRect(Dm.x, 0, Dm.w, 16); ctx.font = '10px system-ui'; ctx.fillStyle = '#7d869c'; ctx.textAlign = 'center';
+  for (const [x, w, n] of cx) ctx.fillText(n, x + w / 2, 8);
+  ctx.strokeStyle = '#1f2637'; ctx.beginPath(); for (const [x] of cx.slice(1)) { ctx.moveTo(Math.round(x) + 0.5, 0); ctx.lineTo(Math.round(x) + 0.5, Dm.h); } ctx.stroke();
+}
+function drawCVD() {
+  const C = LAY.cvd; ctx.fillStyle = '#090c13'; ctx.fillRect(0, C.y, W, C.h); ctx.strokeStyle = '#1f2637'; ctx.beginPath(); ctx.moveTo(0, C.y + 0.5); ctx.lineTo(W, C.y + 0.5); ctx.stroke();
+  const t0 = tOf(-view.candleW), t1 = tOf(C.w + view.candleW), vis = []; let lo = Infinity, hi = -Infinity, maxD = 1;
+  for (const k of D.corder) { if (k < t0 || k > t1) continue; const c = D.candles.get(k); vis.push(c); lo = Math.min(lo, c.cvdL); hi = Math.max(hi, c.cvdH); maxD = Math.max(maxD, Math.abs(c.buy - c.sell)); }
+  ctx.font = '10px system-ui'; ctx.fillStyle = '#7d869c'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('Cumulative delta (bars = delta per candle)', 6, C.y + 3);
+  if (!vis.length) return; if (hi === lo) { hi += 1; lo -= 1; }
+  const yv = v => C.y + 16 + (hi - v) / (hi - lo) * (C.h - 22), mid = C.y + C.h - 1;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, C.y, C.w, C.h); ctx.clip();
+  for (const c of vis) { const x = xOf(c.t), cw = view.candleW, d = c.buy - c.sell, h = (C.h - 22) * 0.35 * Math.abs(d) / maxD; ctx.fillStyle = d >= 0 ? '#26d07c33' : '#ff4d5e33'; ctx.fillRect(x + cw * 0.15, mid - h, cw * 0.7, h); }
+  for (const c of vis) { const x = xOf(c.t), cw = view.candleW, up = c.cvdC >= c.cvdO, col = up ? '#26d07c' : '#ff4d5e', xm = Math.round(x + cw / 2) + 0.5;
+    ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(xm, yv(c.cvdH)); ctx.lineTo(xm, yv(c.cvdL)); ctx.stroke();
+    ctx.fillStyle = col; const a = yv(c.cvdO), b = yv(c.cvdC); ctx.fillRect(x + cw * 0.2, Math.min(a, b), Math.max(1, cw * 0.6), Math.max(1, Math.abs(b - a))); }
+  ctx.restore();
+  ctx.fillStyle = '#0c1019'; ctx.fillRect(LAY.axis.x, C.y + 1, LAY.axis.w + LAY.dom.w, C.h); ctx.fillStyle = '#9aa3b8'; ctx.font = '11px ui-monospace,Menlo,monospace'; ctx.textBaseline = 'middle';
+  const last = vis[vis.length - 1], yl = yv(last.cvdC);
+  if (Math.abs(yv(hi) - yl) > 13) ctx.fillText(fmtQSigned(hi), LAY.axis.x + 5, yv(hi)); if (Math.abs(yv(lo) - yl) > 13) ctx.fillText(fmtQSigned(lo), LAY.axis.x + 5, yv(lo)); ctx.fillStyle = last.cvdC >= 0 ? '#26d07c' : '#ff4d5e'; ctx.fillText('CVD ' + fmtQSigned(last.cvdC), LAY.axis.x + 5, yv(last.cvdC));
+}
+function fmtQSigned(q) { return (q >= 0 ? '+' : '-') + fmtQ(q); }
+function drawCrosshair() {
+  const m = view.mouse; if (!m || m.x > LAY.plot.w || m.y > LAY.plot.h) { tip.style.display = 'none'; return; }
+  ctx.strokeStyle = '#ffffff40'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(m.x + 0.5, 0); ctx.lineTo(m.x + 0.5, LAY.plot.h); ctx.moveTo(0, m.y + 0.5); ctx.lineTo(LAY.plot.w + LAY.axis.w, m.y + 0.5); ctx.stroke(); ctx.setLineDash([]);
+  const p = pOf(m.y), r = Math.round(p / D.row), t = tOf(m.x), k = Math.floor(t / 1000 / S.tf) * S.tf * 1000, c = D.candles.get(k);
+  ctx.fillStyle = '#2a3350'; ctx.fillRect(LAY.axis.x + 1, m.y - 8, LAY.axis.w - 1, 16); ctx.fillStyle = '#fff'; ctx.font = '11px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(fmtP(r * D.row), LAY.axis.x + 5, m.y);
+  let s = `${fmtT(k, true)}  price ${fmtP(r * D.row)}`;
+  if (c) { const cell = c.rows.get(r); s += `\ncandle O ${fmtP(c.o)} H ${fmtP(c.h)} L ${fmtP(c.l)} C ${fmtP(c.c)}\nvolume ${fmtQ(c.buy + c.sell)}  delta ${fmtQSigned(c.buy - c.sell)}  trades ${c.n}`; if (cell) s += `\nat this price: sold ${fmtQ(cell.s)} x bought ${fmtQ(cell.b)}  delta ${fmtQSigned(cell.b - cell.s)}`; }
+  const hf = D.heat[Math.min(D.heat.length - 1, lowerBound(D.heat, t))]; if (hf && Math.abs(hf.t - t) < 5000) { let q = 0; const lo = Math.ceil(((r - 0.5) * D.row) / BIN) - hf.base; for (let b = lo; b < lo + Math.max(1, Math.round(D.row / BIN)); b++) if (b >= 0 && b < hf.arr.length) q += hf.arr[b]; s += `\nresting orders then: ${fmtQ(q)}`; }
+  const near = D.orders.slice(lowerBound(D.orders, t - S.tf * 500), lowerBound(D.orders, t + S.tf * 500)).filter(o => o.q >= bigMin() && Math.abs(yOf(o.p) - m.y) < 14 && Math.abs(xOf(o.t) - m.x) < 20);
+  const nearE = S.deep ? D.deep.slice(lowerBound(D.deep, t - S.tf * 1000), lowerBound(D.deep, t + S.tf * 1000)).filter(e => Math.abs(yOf(e.p) - m.y) < 16 && Math.abs(xOf(e.t) - m.x) < 22) : [];
+  if (nearE.length) { const e = nearE[0], f = v => v == null ? 'not yet' : (v >= 0 ? '+' : '') + v.toFixed(1) + ' pips'; s += `\nbig ${e.s > 0 ? 'BUY' : 'SELL'} ${fmtQ(e.q)} @ ${fmtP(e.p)}, ${e.n} fills on ${[...e.venues].map(v => VEN[v].name).join(' + ')}\n${DEEP_NAME[e.type]}${e.fav != null ? ` (next ${S.deepWin}s: ${e.fav.toFixed(1)} its way, ${e.adv.toFixed(1)} against)` : ''}\nafter 1 min ${f(e.res1)}, after 5 min ${f(e.res5)} (its way)`; }
+  else if (near.length) { const o = near[0]; s += `\nbig ${o.s > 0 ? 'BUY' : 'SELL'} ${fmtQ(o.q)} @ ${fmtP(o.p)} on ${VEN[o.v].name} (${o.n} fills) ${fmtT(o.t, true)}`; }
+  tip.textContent = s; tip.style.display = 'block';
+  const tx = m.x + 16 + 330 > LAY.plot.w ? m.x - 340 : m.x + 16; tip.style.left = Math.max(0, tx) + 'px'; tip.style.top = Math.min(LAY.plot.h - 100, m.y + 14) + 'px';
+}
+
+// ====================================================================================
+// Tape, status, controls
+// ====================================================================================
+const tapeEl = document.getElementById('tapeList'); let tapeRows = [];
+function tapeClear() { tapeRows = []; tapeEl.innerHTML = ''; }
+function tapeAdd(o) { if (!S.tape) return; tapeDirty = true; }
+let tapeDirty = false;
+function renderTape() {
+  if (!S.tape || !tapeDirty) return; tapeDirty = false; const min = bigMin(); const out = [];
+  for (let i = D.orders.length - 1; i >= 0 && out.length < 60; i--) { const o = D.orders[i]; out.push(`<div class="${o.s > 0 ? 'b' : 's'}${o.q >= min ? ' big' : ''}"><span>${fmtT(o.t, true)}</span><span>${VEN[o.v].short}</span><span>${fmtP(o.last)}</span><span style="text-align:right">${fmtQ(o.q)}</span></div>`); }
+  tapeEl.innerHTML = out.join('');
+}
+function median(a) { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; }
+function renderStatus() {
+  const now = Date.now();
+  document.getElementById('st_main').innerHTML = `<b>${S.pair}</b> ${D.demo ? 'DEMO' : 'live'} | ${D.trades.length} trades loaded | row ${(D.row / PIP).toFixed(1)} pip | big order >= ${isFinite(bigMin()) ? fmtQ(bigMin()) : '...'}`;
+  for (const v of VORDER) {
+    const st = D.stat[v], el = document.getElementById('st_' + v);
+    if (!PAIRS[S.pair][v]) { el.innerHTML = ''; continue; }
+    if (!S.venues[v]) { el.innerHTML = `<span style="opacity:.5">${VEN[v].name} off</span>`; continue; }
+    const recent = D.trades.filter(t => t.v === v && t.t > now - 600000).length;
+    const lag = median(st.lags), age = st.lastT ? Math.round((now - st.lastT) / 1000) : null;
+    el.innerHTML = `<b>${VEN[v].name}</b> ${VEN[v].kind} ${st.state}${st.err && st.state !== 'live' ? ' (' + st.err + ')' : ''} | ${recent} trades/10 min | last ${age == null ? '-' : age + 's ago'} | delay ${lag == null ? '-' : (lag / 1000).toFixed(2) + 's'} | book ${st.levels} lv${v !== refVenue() && S.align && D.off[v] ? ' | shift ' + (D.off[v] / PIP >= 0 ? '+' : '') + (D.off[v] / PIP).toFixed(1) + 'p' : ''}${st.hist === 'no' ? ' | no history' : ''}`;
+  }
+  document.getElementById('st_clock').textContent = new Date().toLocaleTimeString();
+}
+window.__stats = () => ({pair: S.pair, trades: D.trades.length, demo: D.demo, candles: D.corder.length, heatFrames: D.heat.length, last: D.last, pending: D.pending.length,
+  deep: {n: D.deep.length, byType: deepStatsTable().map(r => [(r.s > 0 ? 'buy ' : 'sell ') + r.k, r.n, r.n5, r.avg5 == null ? null : +r.avg5.toFixed(2), r.way == null ? null : +r.way.toFixed(2)]), pending: D.deep.filter(e => e.type === 'pending').length},
+  maxCandleRangePips: Math.max(0, ...D.corder.slice(-300).map(k => { const c = D.candles.get(k); return c.n ? (c.h - c.l) / PIP : 0; })),
+  venues: Object.fromEntries(VORDER.map(v => [v, {on: S.venues[v], state: D.stat[v].state, err: D.stat[v].err, liveTrades: D.stat[v].trades, msgs: D.stat[v].msgs, medianDelayMs: median(D.stat[v].lags), levels: D.stat[v].levels, hist: D.stat[v].hist, histTrades: D.trades.filter(t => t.v === v).length, shiftPips: D.off[v] / PIP, mid: D.books[v].mid}]))});
+
+function syncButtons() {
+  for (const b of document.querySelectorAll('#pairs button')) b.classList.toggle('on', b.dataset.p === S.pair);
+  for (const [id, k] of [['b_heat', 'heat'], ['b_dom', 'dom'], ['b_vp', 'vp'], ['b_cvd', 'cvd'], ['b_bub', 'bub'], ['b_vwap', 'vwap'], ['b_tape', 'tape']]) document.getElementById(id).classList.toggle('on', !!S[k]);
+  document.getElementById('b_follow').classList.toggle('on', view.follow);
+  document.getElementById('tf').value = String(S.tf); document.getElementById('row').value = String(S.row); document.getElementById('fpm').value = S.fpm;
+  for (const i of document.querySelectorAll('#venues input')) { const ok = !!PAIRS[S.pair][i.dataset.v]; i.disabled = !ok; i.parentElement.style.opacity = ok ? 1 : 0.35; i.checked = ok && !!S.venues[i.dataset.v]; }
+  document.getElementById('bigMin').value = S.bigMin; document.getElementById('heatGain').value = S.heatGain;
+  document.getElementById('tape').classList.toggle('show', S.tape);
+  document.getElementById('deep').classList.toggle('show', S.deep); document.getElementById('b_deep').classList.toggle('on', S.deep);
+  document.getElementById('deepWin').value = String(S.deepWin); document.getElementById('deepMove').value = String(S.deepMove);
+}
+for (const b of document.querySelectorAll('#pairs button')) b.onclick = () => { if (S.pair === b.dataset.p) return; S.pair = b.dataset.p; save(); syncButtons(); startAll(); };
+for (const [id, k] of [['b_heat', 'heat'], ['b_dom', 'dom'], ['b_vp', 'vp'], ['b_cvd', 'cvd'], ['b_bub', 'bub'], ['b_vwap', 'vwap'], ['b_tape', 'tape']])
+  document.getElementById(id).onclick = () => { S[k] = !S[k]; save(); syncButtons(); tapeDirty = true; layout(); };
+document.getElementById('b_deep').onclick = () => { S.deep = !S.deep; save(); syncButtons(); deepDirty = true; layout(); };
+document.getElementById('deepWin').onchange = e => { S.deepWin = +e.target.value; save(); deepRetype(); dirty = true; };
+document.getElementById('deepMove').onchange = e => { S.deepMove = +e.target.value; save(); deepRetype(); dirty = true; };
+document.getElementById('b_follow').onclick = () => { view.follow = !view.follow; syncButtons(); dirty = true; };
+document.getElementById('b_help').onclick = () => document.getElementById('help').classList.toggle('show');
+document.getElementById('tf').onchange = e => { S.tf = +e.target.value; save(); rebuild(); view.follow = true; syncButtons(); };
+document.getElementById('row').onchange = e => { S.row = e.target.value; save(); rebuild(); };
+document.getElementById('fpm').onchange = e => { S.fpm = e.target.value; save(); dirty = true; };
+document.getElementById('bigMin').onchange = e => { S.bigMin = Math.max(0, +e.target.value || 0); save(); deepReset(); dirty = true; tapeDirty = true; };
+document.getElementById('heatGain').oninput = e => { S.heatGain = +e.target.value; save(); dirty = true; };
+for (const i of document.querySelectorAll('#venues input')) i.onchange = () => {
+  const v = i.dataset.v; S.venues[v] = i.checked; save();
+  if (i.checked) { if (!D.demo) { startVenue(v); backfill(v, gen); } } else { closeWS(v); setVS(v, 'off'); }
+  rebuild();
+};
+
+// mouse: drag = move, wheel = zoom time, shift+wheel / drag on the price scale = zoom price, dblclick = live
+let drag = null; const touches = new Map(); let pinch = null;
+function pinchStart() { const [a, b] = [...touches.values()]; pinch = {dx: Math.abs(a.x - b.x) || 1, dy: Math.abs(a.y - b.y) || 1, cw: view.candleW, rh: view.rowH}; drag = null; }
+cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); touches.set(e.pointerId, {x: e.clientX - r.left, y: e.clientY - r.top}); if (touches.size === 2) pinchStart(); }, true);
+cv.addEventListener('pointermove', e => {
+  if (!touches.has(e.pointerId)) return; const r = cv.getBoundingClientRect(); touches.set(e.pointerId, {x: e.clientX - r.left, y: e.clientY - r.top});
+  if (touches.size === 2 && pinch) { const [a, b] = [...touches.values()]; const dx = Math.abs(a.x - b.x) || 1, dy = Math.abs(a.y - b.y) || 1;
+    if (dx > 30) view.candleW = Math.max(2, Math.min(260, pinch.cw * dx / pinch.dx)); if (dy > 30) view.rowH = Math.max(1, Math.min(60, pinch.rh * dy / pinch.dy)); dirty = true; e.stopImmediatePropagation(); }
+}, true);
+const endTouch = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
+cv.addEventListener('pointerup', endTouch, true); cv.addEventListener('pointercancel', endTouch, true);
+cv.addEventListener('pointerdown', e => { if (touches.size > 1) return; cv.setPointerCapture(e.pointerId); const r = cv.getBoundingClientRect(); drag = {x: e.clientX - r.left, y: e.clientY - r.top, rightT: view.rightT, center: view.center, rowH: view.rowH, onAxis: e.clientX - r.left > LAY.plot.w && e.clientX - r.left < LAY.plot.w + LAY.axis.w}; });
+cv.addEventListener('pointermove', e => {
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; view.mouse = {x, y}; dirty = true;
+  if (!drag) return;
+  if (drag.onAxis) { view.rowH = Math.max(1, Math.min(60, drag.rowH * Math.exp((drag.y - y) / 120))); return; }
+  const dx = x - drag.x, dy = y - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3 && view.follow) { view.follow = false; syncButtons(); }
+  view.rightT = drag.rightT - dx / view.candleW * S.tf * 1000; view.center = drag.center + dy / view.rowH * D.row;
+});
+cv.addEventListener('pointerup', () => { drag = null; });
+cv.addEventListener('pointerleave', () => { view.mouse = null; dirty = true; });
+cv.addEventListener('wheel', e => {
+  e.preventDefault(); const f = Math.exp(-e.deltaY * 0.0015);
+  if (e.shiftKey || (view.mouse && view.mouse.x > LAY.plot.w)) { view.rowH = Math.max(1, Math.min(60, view.rowH * f)); }
+  else { const mx = view.mouse ? view.mouse.x : LAY.plot.w, tm = tOf(mx); view.candleW = Math.max(2, Math.min(260, view.candleW * f)); if (!view.follow) view.rightT = tm + (LAY.plot.w - mx) / view.candleW * S.tf * 1000; }
+  dirty = true;
+}, {passive: false});
+cv.addEventListener('dblclick', () => { view.follow = true; view.center = D.last || view.center; syncButtons(); dirty = true; });
+window.addEventListener('resize', layout);
+document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === '+' || e.key === '=') { view.rowH = Math.min(60, view.rowH * 1.15); dirty = true; } if (e.key === '-') { view.rowH = Math.max(1, view.rowH / 1.15); dirty = true; } if (e.key === ' ') { view.follow = true; syncButtons(); } });
+
+// loops
+setInterval(() => { updateOffsets(); heatSample(); renderStatus(); if (needRebuild) { needRebuild = false; rebuild(); } }, 1000);
+setInterval(renderTape, 250);
+setInterval(() => { deepCollect(); deepEval(); renderDeep(); }, 500);
+let lastDraw = 0;
+function frame(ts) { if ((dirty || view.follow) && ts - lastDraw > 33) { dirty = false; lastDraw = ts; try { draw(); } catch (e) { console.error(e); } } requestAnimationFrame(frame); }
+syncButtons(); layout(); startAll(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
